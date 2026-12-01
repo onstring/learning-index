@@ -1,0 +1,16 @@
+/* Show HN-only rules on top of the shared theme (style.css). Uses its variables. */
+.side li.active a { font-weight: 700; color: var(--fg); }
+.side .navlinks a[aria-current] { font-weight: 700; color: var(--fg); }
+.side .navlinks .count { margin-left: 0.2rem; }
+.card .orig { color: var(--muted); font-size: 0.85rem; margin: 0.1rem 0 0.2rem; }
+.pts { font-weight: 700; }
+.meta a.hnlink, .meta a.home { color: var(--accent); }
+.badge.flag { color: var(--accent); border-color: var(--accent); }
+.filters .check { justify-content: end; }
+.section-lead { color: var(--muted); margin: -0.4rem 0 0.4rem; font-size: 0.95rem; }
+.empty { color: var(--muted); padding: 1.5rem 0; }
+.more-wrap { text-align: center; }
+.more-btn {
+  font: inherit; font-size: 0.9rem; padding: 0.4rem 1.2rem; cursor: pointer;
+  background: none; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px;
+}

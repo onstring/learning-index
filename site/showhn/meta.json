@@ -1,0 +1,82 @@
+{
+ "total": 2552,
+ "min_points": 200,
+ "categories": [
+  {
+   "key": "dev_tools",
+   "label": "开发者工具",
+   "count": 390
+  },
+  {
+   "key": "web",
+   "label": "Web 开发",
+   "count": 392
+  },
+  {
+   "key": "ai_ml",
+   "label": "AI 与机器学习",
+   "count": 300
+  },
+  {
+   "key": "productivity",
+   "label": "效率工具",
+   "count": 168
+  },
+  {
+   "key": "data",
+   "label": "数据与数据库",
+   "count": 156
+  },
+  {
+   "key": "infra",
+   "label": "基础设施与运维",
+   "count": 129
+  },
+  {
+   "key": "systems",
+   "label": "系统与底层",
+   "count": 65
+  },
+  {
+   "key": "languages",
+   "label": "编程语言与编译器",
+   "count": 69
+  },
+  {
+   "key": "security",
+   "label": "安全与隐私",
+   "count": 71
+  },
+  {
+   "key": "design",
+   "label": "设计与创意",
+   "count": 141
+  },
+  {
+   "key": "games",
+   "label": "游戏与娱乐",
+   "count": 238
+  },
+  {
+   "key": "science_edu",
+   "label": "科学与教育",
+   "count": 138
+  },
+  {
+   "key": "hardware",
+   "label": "硬件与嵌入式",
+   "count": 123
+  },
+  {
+   "key": "business",
+   "label": "商业与金融",
+   "count": 98
+  },
+  {
+   "key": "other",
+   "label": "其他",
+   "count": 74
+  }
+ ],
+ "generated_at": "2026-12-01T14:10:34+00:00"
+}

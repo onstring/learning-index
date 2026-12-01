@@ -33,6 +33,50 @@ assemble:
 site:
 	$(PY) site --out $(OUT)
 
+# ---- Show HN section (data in data/showhn/, page in ../site/showhn/) ----
+# Needs build_db. LIMIT=N runs a pilot on the first N rows of each stage.
+# GITHUB_TOKEN (optional) switches repo checks to the GitHub API, which adds stars and
+# homepages reliably; without it the public repo pages are read.
+SHOWHN_OUT ?= ../site/showhn
+# The check stage takes GITHUB_TOKEN from the environment, else from the gh CLI login,
+# and passes it to that one command only; it is never written to disk.
+GH_TOKEN_ENV = GITHUB_TOKEN="$${GITHUB_TOKEN:-$$(gh auth token 2>/dev/null)}"
+LIMIT ?=
+LIMIT_ARG = $(if $(LIMIT),--limit $(LIMIT))
+
+.PHONY: showhn showhn-candidates showhn-points showhn-check showhn-recheck showhn-classify \
+        showhn-describe showhn-assemble showhn-site
+
+showhn: showhn-candidates showhn-points showhn-check showhn-classify showhn-describe \
+        showhn-assemble showhn-site
+
+showhn-candidates:
+	$(PY) showhn-candidates
+
+showhn-points:
+	$(PY) showhn-points -v $(LIMIT_ARG)
+
+showhn-check:
+	@$(GH_TOKEN_ENV) $(PY) showhn-check -v $(LIMIT_ARG)
+
+# re-test every project, for example before republishing
+showhn-recheck:
+	@$(GH_TOKEN_ENV) $(PY) showhn-check -v --recheck $(LIMIT_ARG)
+
+showhn-classify:
+	$(PY) showhn-classify -v $(LIMIT_ARG)
+
+showhn-describe:
+	-ollama stop clef-flash
+	$(PY) showhn-describe -v $(LIMIT_ARG)
+	-ollama stop qwen3:30b-a3b
+
+showhn-assemble:
+	$(PY) showhn-assemble
+
+showhn-site:
+	$(PY) showhn-site --out $(SHOWHN_OUT)
+
 test:
 	uv run pytest --cov
 

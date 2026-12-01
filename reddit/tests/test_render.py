@@ -58,6 +58,7 @@ def test_render_writes_page_and_shared_theme(sets, tmp_path):
     # same sidebar shell as the HN site, with links to the hub and the HN section
     assert '<aside class="side">' in html and 'class="brand"' in html
     assert 'href="../index.html"' in html and 'href="../hn/index.html"' in html
+    assert 'href="../showhn/index.html"' in html
     assert "__" not in re.sub(r"<script.*?</script>", "", html, flags=re.S)
     assert "5 November 2026" in html
 

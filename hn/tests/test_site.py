@@ -123,6 +123,7 @@ def test_sidebar_links_to_hub_and_sibling_sections(tmp_path):
     assert 'href="../index.html"' in index and 'href="../reddit/index.html"' in index
     page = (out / "r/a-com.html").read_text(encoding="utf-8")
     assert 'href="../../index.html"' in page and 'href="../../reddit/index.html"' in page
+    assert 'href="../showhn/index.html"' in index and 'href="../../showhn/index.html"' in page
 
 
 def test_site_cli_writes_to_out_dir(tmp_path, monkeypatch):

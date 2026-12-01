@@ -39,6 +39,44 @@ uv run python -I -m hnlearn site          # -> site/
 `make all` runs every stage in order and unloads clef-flash before the describe stage
 (the two models do not fit in memory together on a 32 GB machine).
 
+## Show HN section
+
+A second page from the same dataset: Show HN projects with 200+ points that are still
+online, by category, with a one or two sentence Chinese summary. Code in
+`src/hnlearn/showhn/`, data in `data/showhn/`, page in `../site/showhn/`. Needs `build_db`.
+
+```sh
+make showhn-candidates   # Show HN posts, loose pre-filter            -> data/showhn/candidates.jsonl
+make showhn-points       # live points from the HN Firebase API       -> data/showhn/points.jsonl
+make showhn-check        # is each site or GitHub repo still online?  -> data/showhn/check.jsonl
+make showhn-classify     # clef-flash category                        -> data/showhn/clef.jsonl
+make showhn-describe     # qwen3 Chinese name and blurb               -> data/showhn/blurbs.jsonl
+make showhn-assemble     #                                            -> data/showhn/projects.json
+make showhn-site         #                                            -> ../site/showhn/
+make showhn              # all of the above; LIMIT=50 for a pilot
+make showhn-recheck      # check every project again before republishing
+```
+
+- **Selection.** The dataset's scores are stale for 2022-12 to 2023-12 and from 2026-01
+  (average about 2). The pre-filter keeps posts with 150+ points or 40+ comments in normal
+  months, and 20+ recomputed comments in stale months; of 1,209 posts with 200+ points in
+  2021-25, only 2 had fewer than 20 comments. The real cut is 200+ live points from the API.
+  A project posted more than once keeps its best post.
+- **Liveness.** `live` (200, or a 403/429 bot wall), `review` (redirects to a related site,
+  shown with the new address), `dead` (404/410, soft 404, parked or brand-protection domain,
+  a lapsed domain now serving a gambling or spam site, a shutdown notice, a redirect to an
+  unrelated site, or no answer or a DNS failure on two runs at least 20 hours apart) and
+  `retry` (checked again next run). The page shows `live` and `review` only. A redirect
+  counts as related when the site names share a stem, the old site name appears in the new
+  host or path (not the query, and not the old path, which spam redirects copy), or the HN
+  title and the new page share a distinctive word; renamed projects that share none of these
+  are dropped too. A site whose TLS chain lacks an intermediate certificate counts as live,
+  since browsers fetch it themselves. A dead deep link is retried at the site root, except
+  on platforms and shared hosts.
+- **GitHub.** Repos are checked separately: 404 is dead, a renamed repo is live at its new
+  address, archived repos are kept with a flag. Set `GITHUB_TOKEN` to use the API (stars
+  and homepages); without it the public repo page is read instead.
+
 ## Preview
 
 ```sh

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from hnlearn import assemble, build_db, candidates, classify, config, describe, fetch, site
+from hnlearn.showhn import cli as showhn_cli
 
 Stage = Callable[[argparse.Namespace], None]
 log = logging.getLogger(__name__)
@@ -63,6 +64,7 @@ STAGES: dict[str, Stage] = {
     "describe": _describe,
     "assemble": _assemble,
     "site": _site,
+    **showhn_cli.STAGES,
 }
 
 
@@ -74,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="candidates: minimum distinct recommenders")
     parser.add_argument("--out", type=Path, default=None,
                         help="site: output directory (default: site/)")
+    parser.add_argument("--recheck", action="store_true",
+                        help="showhn-check: check every project again, not only unfinished ones")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,

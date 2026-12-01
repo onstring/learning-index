@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ site.name }}</title>
+<meta name="description" content="{{ site.tagline }}">
+<link rel="stylesheet" href="style.css?v={{ build_id }}">
+<link rel="stylesheet" href="showhn.css?v={{ build_id }}">
+</head>
+<body>
+<div class="layout">
+<aside class="side">
+  <p class="hub"><a href="../index.html">Learning Index</a> /</p>
+  <a class="brand" href="index.html">{{ site.name }}</a>
+  <p class="sections"><a href="../hn/index.html">HN learning index →</a><br>
+    <a href="../reddit/index.html">Reddit investing reading list →</a></p>
+  <details class="sidenav" open>
+    <summary>浏览</summary>
+    <nav>
+      <p class="navlinks"><a href="#fav" id="nav-fav">收藏 <span class="count" id="fav-count"></span></a></p>
+      <h2>分类</h2>
+      <ul id="nav-cat"></ul>
+    </nav>
+  </details>
+</aside>
+<main>
+<section class="hero">
+  <h1>{{ site.tagline }}</h1>
+  <p>{{ total }} 个项目，均为 Hacker News 上获得 {{ site.min_points }} 分以上的 Show HN 帖子，
+  且在 {{ built }} 检查时仍可访问。同一项目多次发帖只保留得分最高的一次。</p>
+  <form class="search" role="search" onsubmit="return false">
+    <label for="q" class="visually-hidden">搜索项目</label>
+    <input id="q" type="search" placeholder="搜索名称、简介、原标题或域名" autocomplete="off">
+  </form>
+</section>
+<form class="filters" onsubmit="return false">
+  <label>排序
+    <select id="f-sort"><option value="points">得分最高</option><option value="new">最新</option>
+      <option value="comments">讨论最多</option></select></label>
+  <label>年份
+    <select id="f-year"><option value="">全部</option><option value="2024">2024 年起</option>
+      <option value="2020">2020 年起</option><option value="2015">2015 年起</option>
+      <option value="-2015">2015 年以前</option></select></label>
+  <label class="check"><span><input type="checkbox" id="f-oss"> 只看开源</span></label>
+  <span class="shown" id="shown" aria-live="polite"></span>
+</form>
+<div id="list"></div>
+<p class="more-wrap"><button type="button" id="more" class="more-btn" hidden>显示更多</button></p>
+<footer>
+  <p>得分取自 Hacker News API 的当前分数。网站与 GitHub 仓库的可访问性在 {{ built }} 检查：
+  返回 404、域名停放、域名被转卖给博彩或垃圾网站、跳转到无关网站或多次无响应的项目已剔除；“已跳转”表示原链接现在跳转到另一个网站，链接指向跳转后的地址。
+  中文简介和分类由本地模型自动生成，可能有误。帖子数据截至 {{ site.dataset_end }}，来自
+  open-index/hacker-news 数据集（ODC-By 1.0）。</p>
+</footer>
+</main>
+</div>
+
+<script id="data" type="application/json">{{ data }}</script>
+<script>
+{% raw %}
+// DOM is built with textContent only; no HTML is injected from data.
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var CATS = DATA.categories, PROJECTS = DATA.projects;
+  var LABELS = Object.create(null);  // no prototype: "#c=constructor" matches nothing
+  CATS.forEach(function (c) { LABELS[c.key] = c.label; });
+  var PAGE = 150;
+  var state = { view: "list", cat: "", q: "", sort: "points", year: "", oss: false, limit: PAGE };
+
+  // ---- favourites: HN item ids kept in this browser's localStorage ----
+  // Separate key from the HN and Reddit sections, which share this origin on GitHub Pages.
+  var FAV_KEY = "showhn:favourites";
+  var ID_OK = /^[0-9]{1,10}$/;
+  function loadFavs() {
+    try {
+      var arr = JSON.parse(window.localStorage.getItem(FAV_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter(function (s) {
+        return typeof s === "string" && ID_OK.test(s);
+      }) : [];
+    } catch (e) { return []; }
+  }
+  function saveFavs(f) {
+    try { window.localStorage.setItem(FAV_KEY, JSON.stringify(f)); } catch (e) { /* private mode */ }
+  }
+  var favs = loadFavs();
+  function isFav(id) { return favs.indexOf(String(id)) !== -1; }
+  function toggleFav(id) {
+    if (!ID_OK.test(id)) return;
+    favs = isFav(id) ? favs.filter(function (s) { return s !== id; }) : favs.concat([id]);
+    saveFavs(favs);
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function link(text, href, cls) {
+    var a = el("a", cls || "", text);
+    a.href = href; a.rel = "noopener noreferrer";
+    return a;
+  }
+  function compact(n) {
+    return n >= 1000 ? (Math.round(n / 100) / 10) + "k" : String(n);
+  }
+
+  function readHash() {
+    var h = location.hash.replace(/^#/, "");
+    state.view = h === "fav" ? "fav" : "list";
+    var m = /^c=([a-z_]+)$/.exec(h);
+    state.cat = m && LABELS[m[1]] ? m[1] : "";
+    state.limit = PAGE;
+  }
+
+  function navItem(label, href, count, active) {
+    var li = el("li", active ? "active" : "");
+    var a = el("a", "", label);
+    a.href = href;
+    if (active) a.setAttribute("aria-current", "page");
+    li.appendChild(a);
+    li.appendChild(el("span", "count", String(count)));
+    return li;
+  }
+
+  function renderNav() {
+    var list = state.view === "list";
+    var fav = document.getElementById("nav-fav");
+    if (list) fav.removeAttribute("aria-current"); else fav.setAttribute("aria-current", "page");
+    var n = PROJECTS.filter(function (p) { return isFav(p.id); }).length;
+    document.getElementById("fav-count").textContent = n ? String(n) : "";
+    var ul = document.getElementById("nav-cat");
+    ul.replaceChildren();
+    ul.appendChild(navItem("全部", "#", PROJECTS.length, list && !state.cat));
+    CATS.forEach(function (c) {
+      ul.appendChild(navItem(c.label, "#c=" + c.key, c.count, list && state.cat === c.key));
+    });
+  }
+
+  function matches(p) {
+    if (state.view === "fav" && !isFav(p.id)) return false;
+    if (state.view === "list" && state.cat && p.category !== state.cat) return false;
+    if (state.oss && !p.open_source) return false;
+    if (state.year) {
+      var y = parseInt(state.year, 10);
+      if (y > 0 ? p.year < y : p.year >= -y) return false;
+    }
+    if (state.q) {
+      var hay = (p.name + " " + p.blurb + " " + p.title + " " + p.host).toLowerCase();
+      if (hay.indexOf(state.q) === -1) return false;
+    }
+    return true;
+  }
+
+  var SORTS = {
+    points: function (a, b) { return b.points - a.points; },
+    "new": function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; },
+    comments: function (a, b) { return b.comments - a.comments; }
+  };
+
+  function card(p) {
+    var c = el("article", "card");
+    var h = el("h3");
+    var on = isFav(p.id);
+    var star = el("button", "fav", on ? "★" : "☆");
+    star.type = "button";
+    star.setAttribute("data-fav", String(p.id));
+    star.setAttribute("aria-pressed", String(on));
+    star.setAttribute("aria-label", on ? "取消收藏" : "收藏");
+    h.appendChild(star);
+    h.appendChild(link(p.name, p.url));
+    c.appendChild(h);
+    c.appendChild(el("p", "blurb", p.blurb));
+    var o = el("p", "orig", p.title);
+    o.lang = "en";
+    c.appendChild(o);
+    var m = el("p", "meta");
+    if (!state.cat || state.view === "fav") m.appendChild(el("span", "badge", LABELS[p.category] || p.category));
+    m.appendChild(el("span", "pts", "▲ " + p.points));
+    m.appendChild(link(p.comments + " 条评论", p.hn, "hnlink"));
+    m.appendChild(el("span", "count", String(p.year)));
+    m.appendChild(el("span", "host", p.host));
+    if (p.stars != null) m.appendChild(el("span", "stars", "★ " + compact(p.stars)));
+    if (p.archived) m.appendChild(el("span", "badge flag", "已归档"));
+    if (p.moved) m.appendChild(el("span", "badge flag", "已跳转"));
+    if (p.homepage) m.appendChild(link("主页", p.homepage, "home"));
+    c.appendChild(m);
+    return c;
+  }
+
+  function render() {
+    renderNav();
+    var list = document.getElementById("list");
+    list.replaceChildren();
+    var shown = PROJECTS.filter(matches).sort(SORTS[state.sort]);
+    var title = state.view === "fav" ? "收藏" : state.cat ? LABELS[state.cat] : "全部项目";
+    list.appendChild(el("h2", "", title + "（" + shown.length + "）"));
+    if (state.view === "fav") {
+      list.appendChild(el("p", "section-lead", "点 ☆ 收藏的项目只保存在当前浏览器里，换设备不会同步。"));
+    }
+    document.getElementById("shown").textContent = "显示 " + Math.min(shown.length, state.limit) +
+      " / " + shown.length;
+    if (!shown.length) list.appendChild(el("p", "empty", "没有符合条件的项目。"));
+    shown.slice(0, state.limit).forEach(function (p) { list.appendChild(card(p)); });
+    document.getElementById("more").hidden = shown.length <= state.limit;
+  }
+
+  function bind(id, key) {
+    document.getElementById(id).addEventListener("change", function (e) {
+      state[key] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+      state.limit = PAGE; render();
+    });
+  }
+  bind("f-sort", "sort"); bind("f-year", "year"); bind("f-oss", "oss");
+  document.getElementById("q").addEventListener("input", function (e) {
+    state.q = e.target.value.trim().toLowerCase(); state.limit = PAGE; render();
+  });
+  document.getElementById("more").addEventListener("click", function () {
+    state.limit += PAGE; render();
+  });
+  document.getElementById("list").addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest("[data-fav]") : null;
+    if (!b) return;
+    toggleFav(b.getAttribute("data-fav"));
+    render();
+  });
+  window.addEventListener("storage", function (ev) {
+    if (ev.key === FAV_KEY) { favs = loadFavs(); render(); }
+  });
+  window.addEventListener("hashchange", function () { readHash(); render(); window.scrollTo(0, 0); });
+  readHash();
+  render();
+})();
+{% endraw %}
+</script>
+</body>
+</html>
